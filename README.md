@@ -5,9 +5,9 @@ byte-pair-encoding tokenizer, a decoder-only transformer, a training loop, sampl
 scaling experiments that measure how validation loss falls as the model grows. It trains
 on a laptop CPU on public-domain text.
 
-> **Status:** milestone 2. The tokenizer, data preparation and the model are in place and
-> tested; the training loop comes next. No loss curve or sample appears here until a run
-> has produced it, and every result will state the hardware it was measured on.
+> **Status:** milestone 3 in progress. The tokenizer, the model, the training loop and
+> sampling work, and a first model has been trained; the scaling experiments come next.
+> Every result states the hardware it was measured on.
 
 ## Why build a small one
 
@@ -97,6 +97,59 @@ These are the sizes the scaling experiments will train. What the tests check bef
 training: changing a token never changes an earlier prediction, attention weights above
 the diagonal are exactly zero, the loss of a fresh model is close to ln(V) (a uniform
 guess), every parameter receives a gradient, and one batch can be memorised.
+
+## Training
+
+```bash
+tiny-llm prepare data/raw/tinyshakespeare.txt --vocab-size 1024
+tiny-llm train --out runs/base --steps 3000 --eval-every 250
+tiny-llm sample --run runs/base --prompt "ROMEO:" --temperature 0.8 --top-k 40
+```
+
+The first run: the 4-layer, 940,800-parameter model on 409,109 training tokens, batch 32,
+context 128, AdamW at 1e-3 with 100 warmup steps and cosine decay. Loss is in nats per
+token; a uniform guess over 1,024 tokens is 6.93.
+
+| Step | Training loss | Validation loss |
+|---|---|---|
+| 250 | 4.989 | 4.158 |
+| 500 | 3.901 | 3.905 |
+| 1,000 | 3.441 | 3.637 |
+| 1,500 | 3.136 | 3.508 |
+| 2,000 | 2.926 | 3.456 |
+| 2,250 | 2.835 | 3.446 |
+| 3,000 | 2.694 | 3.452 |
+
+Validation loss stops improving near step 2,000 while training loss keeps falling: the
+model has started to memorise a corpus that is smaller than it is (409,109 tokens for
+940,800 parameters). The best validation loss, 3.446 nats per token, is 2.18 bits per
+character of held-out text. Whether dropout or a smaller model does better on the same
+budget is what the scaling experiments are for.
+
+About 0.22 seconds per step on 2 threads of an Intel Xeon at 2.10GHz (no GPU), so 3,000
+steps take about 11 minutes. The full log is in
+[docs/results/base-4x128.json](docs/results/base-4x128.json); its first interval was
+slowed by other work on the machine, so the pace is taken from steps 250 to 3,000.
+
+Sampled from that model with the command above (seed 0):
+
+```text
+ROMEO:
+O, pardon me, for this, far as thou art.
+
+JULIET:
+Thou art but a man's son, awhile!
+Romeo, thou hast more than starkness and justice
+That ever a shaddowled infant death.
+```
+
+It has learned the form of a play, speaker names and a rough metre, and it invents words
+("shaddowled"). At temperature 0 it falls into a loop, repeating "I would I have." between
+two speakers, which is what always taking the likeliest token does to a small model.
+
+Runs can be stopped and continued with `--resume`. A test stops a run between two
+evaluations, resumes it, and checks that the weights are identical, bit for bit, to those
+of a run that was never stopped.
 
 ## Honest limits
 

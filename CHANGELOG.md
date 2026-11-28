@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- The training loop (`tiny-llm train`): AdamW with decay on matrices only, warmup and
+  cosine decay, gradient clipping and accumulation, seeded evaluation, and checkpoints
+  that resume a run exactly.
+- Sampling (`tiny-llm sample`) with temperature, top-k and nucleus filtering.
+- The first trained model's loss curve and a sample, with the run log in
+  `docs/results/`.
 - `TinyLM`, a decoder-only transformer with causal multi-head self-attention, pre-norm
   blocks and tied embeddings, and `ModelConfig` with a parameter-count formula the
   tests hold the model to. `model.attention(tokens)` returns the attention weights of
