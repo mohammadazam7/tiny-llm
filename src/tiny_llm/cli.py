@@ -1,34 +1,152 @@
-"""``tiny-llm``: the command line for preparing data (and, later, training and sampling)."""
+"""``tiny-llm``: prepare data, train a model and sample from it."""
 
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 
-from tiny_llm.data import DataError, prepare
+import torch
+
+from tiny_llm.data import META, DataError, prepare, read_tokens
+from tiny_llm.model import ConfigError, ModelConfig
+from tiny_llm.sample import generate
+from tiny_llm.tokenizer import Tokenizer
+from tiny_llm.train import CHECKPOINT, TrainConfig, TrainError, fit, load_model
+
+LOG = "log.json"
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="tiny-llm")
-    sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("prepare", help="train a tokenizer and write token shards")
-    p.add_argument("corpus", type=Path, help="a UTF-8 text file")
-    p.add_argument("--out", type=Path, default=Path("data/tokens"))
-    p.add_argument("--vocab-size", type=int, default=512)
-    p.add_argument("--validation-share", type=float, default=0.1)
-    args = parser.parse_args(argv)
-    try:
-        result = prepare(args.corpus, args.out, args.vocab_size, args.validation_share)
-    except (DataError, OSError, UnicodeDecodeError) as err:
-        print(f"tiny-llm: {err}")
-        return 1
+def _prepare(args: argparse.Namespace) -> int:
+    result = prepare(args.corpus, args.out, args.vocab_size, args.validation_share)
     print(
         f"vocabulary {result.vocab_size}, {result.train_tokens} training and "
         f"{result.validation_tokens} validation tokens, "
         f"{result.characters_per_token:.2f} characters per token, written to {args.out}"
     )
     return 0
+
+
+def _train(args: argparse.Namespace) -> int:
+    meta = json.loads((args.data / META).read_text(encoding="utf-8"))
+    model_config = ModelConfig(
+        vocab_size=meta["vocab_size"],
+        context=args.context,
+        layers=args.layers,
+        heads=args.heads,
+        width=args.width,
+        dropout=args.dropout,
+    )
+    config = TrainConfig(
+        steps=args.steps,
+        batch_size=args.batch_size,
+        learning_rate=args.learning_rate,
+        warmup_steps=args.warmup_steps,
+        weight_decay=args.weight_decay,
+        accumulate=args.accumulate,
+        eval_every=args.eval_every,
+        eval_batches=args.eval_batches,
+        seed=args.seed,
+    )
+    print(f"{model_config.parameter_count():,} parameters, {config.steps} steps")
+    _, log = fit(
+        model_config,
+        read_tokens(args.data / "train.bin"),
+        read_tokens(args.data / "validation.bin"),
+        config,
+        args.out,
+        resume=args.resume,
+    )
+    for row in log:
+        print(
+            f"step {row.step:>6}  train {row.train_loss:.3f}  "
+            f"validation {row.validation_loss:.3f}  {row.seconds:8.1f} s"
+        )
+    # The tokenizer travels with the run, so sampling needs nothing but this folder.
+    tokenizer = (args.data / "tokenizer.json").read_text(encoding="utf-8")
+    (args.out / "tokenizer.json").write_text(tokenizer, encoding="utf-8")
+    record = {
+        "model": asdict(model_config),
+        "training": asdict(config),
+        "parameters": model_config.parameter_count(),
+        "data": meta,
+        "torch": torch.__version__,
+        "threads": torch.get_num_threads(),
+        "log": [asdict(row) for row in log],
+    }
+    (args.out / LOG).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+def _sample(args: argparse.Namespace) -> int:
+    model = load_model(args.run / CHECKPOINT)
+    tokenizer = Tokenizer.load(args.run / "tokenizer.json")
+    prompt = tokenizer.encode(args.prompt)
+    if not prompt:
+        raise DataError("the prompt is empty")
+    out = generate(
+        model,
+        prompt,
+        args.tokens,
+        temperature=args.temperature,
+        top_k=args.top_k,
+        top_p=args.top_p,
+        generator=torch.Generator().manual_seed(args.seed),
+    )
+    print(tokenizer.decode(out))
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="tiny-llm")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("prepare", help="train a tokenizer and write token shards")
+    p.add_argument("corpus", type=Path, help="a UTF-8 text file")
+    p.add_argument("--out", type=Path, default=Path("data/tokens"))
+    p.add_argument("--vocab-size", type=int, default=512)
+    p.add_argument("--validation-share", type=float, default=0.1)
+    p.set_defaults(run_command=_prepare)
+
+    t = sub.add_parser("train", help="train a model on prepared token shards")
+    t.add_argument("--data", type=Path, default=Path("data/tokens"))
+    t.add_argument("--out", type=Path, required=True, help="folder for the checkpoint and log")
+    t.add_argument("--layers", type=int, default=4)
+    t.add_argument("--heads", type=int, default=4)
+    t.add_argument("--width", type=int, default=128)
+    t.add_argument("--context", type=int, default=128)
+    t.add_argument("--dropout", type=float, default=0.0)
+    t.add_argument("--steps", type=int, default=2000)
+    t.add_argument("--batch-size", type=int, default=32)
+    t.add_argument("--learning-rate", type=float, default=1e-3)
+    t.add_argument("--warmup-steps", type=int, default=100)
+    t.add_argument("--weight-decay", type=float, default=0.1)
+    t.add_argument("--accumulate", type=int, default=1)
+    t.add_argument("--eval-every", type=int, default=200)
+    t.add_argument("--eval-batches", type=int, default=20)
+    t.add_argument("--seed", type=int, default=0)
+    t.add_argument("--resume", action="store_true", help="continue the run in --out")
+    t.set_defaults(run_command=_train)
+
+    s = sub.add_parser("sample", help="generate text from a trained run")
+    s.add_argument("--run", type=Path, required=True, help="a folder written by train")
+    s.add_argument("--prompt", default="\n")
+    s.add_argument("--tokens", type=int, default=200)
+    s.add_argument("--temperature", type=float, default=0.8)
+    s.add_argument("--top-k", type=int, default=None)
+    s.add_argument("--top-p", type=float, default=None)
+    s.add_argument("--seed", type=int, default=0)
+    s.set_defaults(run_command=_sample)
+
+    args = parser.parse_args(argv)
+    try:
+        code: int = args.run_command(args)
+    except (DataError, ConfigError, TrainError, OSError, UnicodeDecodeError, ValueError) as err:
+        print(f"tiny-llm: {err}")
+        return 1
+    return code
 
 
 if __name__ == "__main__":
