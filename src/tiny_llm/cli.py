@@ -10,13 +10,15 @@ from pathlib import Path
 
 import torch
 
+from tiny_llm.compare import LOG as RUN_LOG
+from tiny_llm.compare import CompareError, format_table, summaries
 from tiny_llm.data import META, DataError, prepare, read_tokens
 from tiny_llm.model import ConfigError, ModelConfig
 from tiny_llm.sample import generate
 from tiny_llm.tokenizer import Tokenizer
 from tiny_llm.train import CHECKPOINT, TrainConfig, TrainError, fit, load_model
 
-LOG = "log.json"
+LOG = RUN_LOG
 
 
 def _prepare(args: argparse.Namespace) -> int:
@@ -99,6 +101,11 @@ def _sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare(args: argparse.Namespace) -> int:
+    print(format_table(summaries(args.runs)))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tiny-llm")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -140,10 +147,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--seed", type=int, default=0)
     s.set_defaults(run_command=_sample)
 
+    c = sub.add_parser("compare", help="put the logs of several runs side by side")
+    c.add_argument("runs", type=Path, nargs="+", help="folders written by train")
+    c.set_defaults(run_command=_compare)
+
     args = parser.parse_args(argv)
     try:
         code: int = args.run_command(args)
-    except (DataError, ConfigError, TrainError, OSError, UnicodeDecodeError, ValueError) as err:
+    except (
+        CompareError,
+        DataError,
+        ConfigError,
+        TrainError,
+        OSError,
+        UnicodeDecodeError,
+        ValueError,
+    ) as err:
         print(f"tiny-llm: {err}")
         return 1
     return code
