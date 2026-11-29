@@ -15,6 +15,8 @@ request, a tagged release and a changelog entry.
   checkpoints, evaluation, and temperature, top-k and nucleus sampling.
 - [ ] **M4 (Dec 12 to 18): scaling experiments.** Several model sizes on the same data
   and budget; parameters against validation loss with charts and the hardware stated;
-  the Attention Theater web app for looking inside a trained model.
+  the Attention Theater web app for looking inside a trained model. Three sizes and
+  two dropout rates are trained and compared in the README (Nov 29); charts and the app
+  are not done.
 - [ ] **M5 (Dec 19 to 23): v1.0.** Model card, final design doc, checkpoint format
   documented for llm-inference-server, release.
