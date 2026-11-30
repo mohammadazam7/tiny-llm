@@ -10,8 +10,9 @@ from pathlib import Path
 
 import torch
 
+from tiny_llm.chart import Curve, loss_chart
 from tiny_llm.compare import LOG as RUN_LOG
-from tiny_llm.compare import CompareError, format_table, summaries
+from tiny_llm.compare import CompareError, curve, format_table, summaries
 from tiny_llm.data import META, DataError, prepare, read_tokens
 from tiny_llm.model import ConfigError, ModelConfig
 from tiny_llm.sample import generate
@@ -102,7 +103,14 @@ def _sample(args: argparse.Namespace) -> int:
 
 
 def _compare(args: argparse.Namespace) -> int:
-    print(format_table(summaries(args.runs)))
+    rows = summaries(args.runs)
+    print(format_table(rows))
+    if args.chart is not None:
+        by_name = {run.name: run for run in args.runs}
+        curves = [Curve(*curve(by_name[row.name])) for row in rows]
+        args.chart.parent.mkdir(parents=True, exist_ok=True)
+        args.chart.write_text(loss_chart(curves), encoding="utf-8")
+        print(f"chart written to {args.chart}")
     return 0
 
 
@@ -149,6 +157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     c = sub.add_parser("compare", help="put the logs of several runs side by side")
     c.add_argument("runs", type=Path, nargs="+", help="folders written by train")
+    c.add_argument("--chart", type=Path, help="also write the validation curves as an SVG")
     c.set_defaults(run_command=_compare)
 
     args = parser.parse_args(argv)

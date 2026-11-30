@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" width="840" height="420" role="img" font-family="sans-serif" font-size="12">
+<title>Validation loss</title>
+<rect width="840" height="420" fill="#ffffff"/>
+<text x="64" y="22" font-size="14" font-weight="bold" fill="#222222">Validation loss</text>
+<text x="64" y="38" fill="#555555">The dot is each run's best evaluation; its value is in brackets.</text>
+<line x1="64" x2="590" y1="334.3" y2="334.3" stroke="#dddddd"/><text x="56" y="338.3" text-anchor="end" fill="#555555">3.50</text>
+<line x1="64" x2="590" y1="268.2" y2="268.2" stroke="#dddddd"/><text x="56" y="272.2" text-anchor="end" fill="#555555">3.75</text>
+<line x1="64" x2="590" y1="202.2" y2="202.2" stroke="#dddddd"/><text x="56" y="206.2" text-anchor="end" fill="#555555">4.00</text>
+<line x1="64" x2="590" y1="136.2" y2="136.2" stroke="#dddddd"/><text x="56" y="140.2" text-anchor="end" fill="#555555">4.25</text>
+<line x1="64" x2="590" y1="70.1" y2="70.1" stroke="#dddddd"/><text x="56" y="74.1" text-anchor="end" fill="#555555">4.50</text>
+<text x="64.0" y="386" text-anchor="middle" fill="#555555">250</text>
+<text x="111.8" y="386" text-anchor="middle" fill="#555555">500</text>
+<text x="207.5" y="386" text-anchor="middle" fill="#555555">1,000</text>
+<text x="303.1" y="386" text-anchor="middle" fill="#555555">1,500</text>
+<text x="398.7" y="386" text-anchor="middle" fill="#555555">2,000</text>
+<text x="494.4" y="386" text-anchor="middle" fill="#555555">2,500</text>
+<text x="590.0" y="386" text-anchor="middle" fill="#555555">3,000</text>
+<text x="327.0" y="410" text-anchor="middle" fill="#222222">training step</text><text x="16" y="208.0" text-anchor="middle" fill="#222222" transform="rotate(-90 16 208.0)">nats per token</text>
+<polyline points="64.0,65.1 111.8,158.2 159.6,197.8 207.5,220.5 255.3,233.8 303.1,246.4 350.9,258.9 398.7,264.4 446.5,275.4 494.4,278.9 542.2,282.8 590.0,284.5" fill="none" stroke="#0072B2" stroke-width="2" stroke-linejoin="round"/><circle cx="590.0" cy="284.5" r="4" fill="#0072B2"><title>small-2x64: best 3.689 at step 3,000</title></circle><text x="598" y="288.5" fill="#0072B2">small-2x64 (3.689)</text>
+<polyline points="64.0,160.4 111.8,227.3 159.6,269.6 207.5,298.0 255.3,317.0 303.1,332.0 350.9,342.7 398.7,345.9 446.5,348.5 494.4,346.4 542.2,348.2 590.0,346.8" fill="none" stroke="#D55E00" stroke-width="2" stroke-linejoin="round"/><circle cx="446.5" cy="348.5" r="4" fill="#D55E00"><title>base-4x128: best 3.446 at step 2,250</title></circle><text x="598" y="350.8" fill="#D55E00">base-4x128 (3.446)</text>
+<polyline points="64.0,139.8 111.8,219.1 159.6,252.0 207.5,281.1 255.3,302.1 303.1,312.2 350.9,325.2 398.7,331.1 446.5,344.0 494.4,345.5 542.2,350.0 590.0,350.9" fill="none" stroke="#009E73" stroke-width="2" stroke-linejoin="round"/><circle cx="590.0" cy="350.9" r="4" fill="#009E73"><title>base-4x128-dropout-0.1: best 3.437 at step 3,000</title></circle><text x="598" y="364.8" fill="#009E73">base-4x128-dropout-0.1 (3.437)</text>
+<polyline points="64.0,120.8 111.8,200.6 159.6,232.0 207.5,255.8 255.3,275.9 303.1,289.4 350.9,300.9 398.7,307.8 446.5,317.1 494.4,321.5 542.2,326.6 590.0,327.0" fill="none" stroke="#CC79A7" stroke-width="2" stroke-linejoin="round"/><circle cx="590.0" cy="327.0" r="4" fill="#CC79A7"><title>base-4x128-dropout-0.2: best 3.528 at step 3,000</title></circle><text x="598" y="331.0" fill="#CC79A7">base-4x128-dropout-0.2 (3.528)</text>
+<polyline points="64.0,189.6 111.8,261.4 159.6,302.7 207.5,329.8 255.3,339.5 303.1,329.7 350.9,312.1 398.7,287.1 446.5,262.7 494.4,234.2 542.2,212.2 590.0,194.4" fill="none" stroke="#E69F00" stroke-width="2" stroke-linejoin="round"/><circle cx="255.3" cy="339.5" r="4" fill="#E69F00"><title>large-6x192: best 3.480 at step 1,250</title></circle><text x="598" y="198.4" fill="#E69F00">large-6x192 (3.480)</text>
+</svg>
