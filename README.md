@@ -5,8 +5,8 @@ byte-pair-encoding tokenizer, a decoder-only transformer, a training loop, sampl
 scaling experiments that measure how validation loss falls as the model grows. It trains
 on a laptop CPU on public-domain text.
 
-> **Status:** milestone 3 in progress. The tokenizer, the model, the training loop and
-> sampling work, and a first model has been trained; the scaling experiments come next.
+> **Status:** milestone 4 in progress. The tokenizer, the model, the training loop and
+> sampling work, and five models have been trained and compared; charts come next.
 > Every result states the hardware it was measured on.
 
 ## Why build a small one
@@ -124,7 +124,7 @@ Validation loss stops improving near step 2,000 while training loss keeps fallin
 model has started to memorise a corpus that is smaller than it is (409,109 tokens for
 940,800 parameters). The best validation loss, 3.446 nats per token, is 2.18 bits per
 character of held-out text. Whether dropout or a smaller model does better on the same
-budget is what the scaling experiments are for.
+budget is measured [below](#smaller-larger-and-dropout).
 
 About 0.22 seconds per step on 2 threads of an Intel Xeon at 2.10GHz (no GPU), so 3,000
 steps take about 11 minutes. The full log is in
@@ -150,6 +150,42 @@ two speakers, which is what always taking the likeliest token does to a small mo
 Runs can be stopped and continued with `--resume`. A test stops a run between two
 evaluations, resumes it, and checks that the weights are identical, bit for bit, to those
 of a run that was never stopped.
+
+### Smaller, larger, and dropout
+
+Four more runs on the same data, steps and schedule, changing one thing at a time.
+`tiny-llm compare` reads the run logs and prints:
+
+| Run | Layers x width | Dropout | Parameters | Best validation | at step | Bits per character | Final training | Final gap |
+|---|---|---|---|---|---|---|---|---|
+| small | 2 x 64 | 0 | 173,824 | 3.689 | 3,000 of 3,000 | 2.34 | 3.457 | +0.232 |
+| base | 4 x 128 | 0 | 940,800 | 3.446 | 2,250 of 3,000 | 2.18 | 2.694 | +0.759 |
+| base, dropout 0.1 (best) | 4 x 128 | 0.1 | 940,800 | 3.437 | 3,000 of 3,000 | 2.18 | 3.184 | +0.253 |
+| base, dropout 0.2 | 4 x 128 | 0.2 | 940,800 | 3.528 | 3,000 of 3,000 | 2.23 | 3.411 | +0.117 |
+| large | 6 x 192 | 0 | 2,890,752 | 3.480 | 1,250 of 3,000 | 2.20 | 1.725 | +2.305 |
+
+- **Larger is not better on this corpus.** The 6 x 192 model has three times the
+  parameters of the base model and seven times as many as there are training tokens.
+  It reaches its best validation loss, 3.480, at step 1,250 and then gets steadily worse
+  while its training loss falls to 1.725: by step 3,000 its validation loss is 4.030,
+  worse than the small model. Its best is also worse than the base model's best.
+- **Smaller runs out of capacity, not data.** The 2 x 64 model is still improving at
+  the last step and its training and validation losses stay close, but it ends 0.24
+  nats behind.
+- **Dropout 0.1 stops the overfitting and does not buy a better model.** Its best,
+  3.437, is 0.009 below the base model's, which is too small to call from one seed.
+  What changes is the shape: validation loss is still falling at step 3,000 where the
+  base model peaked at 2,250, so it would be the run to train for longer.
+- **Dropout 0.2 is too much for 3,000 steps.** It learns more slowly and ends at 3.528.
+
+The best validation loss is compared, not the last, so a run is not punished for being
+trained past its peak. Training loss is the mean over training steps, measured with
+dropout on, so the gap column is only comparable between runs with the same dropout.
+Every evaluation uses the same 20 validation batches, so differences between runs are
+the models' and not the sample's; each run is one seed. The logs are in
+[docs/results](docs/results). These four runs were made on 2 threads of an
+Intel Xeon at 2.30GHz (no GPU) and shared the machine with other work, so their timings
+are not a measure of speed.
 
 ## Honest limits
 
