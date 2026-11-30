@@ -6,7 +6,7 @@ scaling experiments that measure how validation loss falls as the model grows. I
 on a laptop CPU on public-domain text.
 
 > **Status:** milestone 4 in progress. The tokenizer, the model, the training loop and
-> sampling work, and five models have been trained and compared; charts come next.
+> sampling work, and five models have been trained, compared and charted; the Attention Theater comes next.
 > Every result states the hardware it was measured on.
 
 ## Why build a small one
@@ -163,6 +163,11 @@ Four more runs on the same data, steps and schedule, changing one thing at a tim
 | base, dropout 0.1 (best) | 4 x 128 | 0.1 | 940,800 | 3.437 | 3,000 of 3,000 | 2.18 | 3.184 | +0.253 |
 | base, dropout 0.2 | 4 x 128 | 0.2 | 940,800 | 3.528 | 3,000 of 3,000 | 2.23 | 3.411 | +0.117 |
 | large | 6 x 192 | 0 | 2,890,752 | 3.480 | 1,250 of 3,000 | 2.20 | 1.725 | +2.305 |
+
+![Validation loss of the five runs against training step](docs/results/validation-loss.svg)
+
+The chart is written by `tiny-llm compare RUN... --chart FILE`, as plain SVG with no
+plotting library.
 
 - **Larger is not better on this corpus.** The 6 x 192 model has three times the
   parameters of the base model and seven times as many as there are training tokens.

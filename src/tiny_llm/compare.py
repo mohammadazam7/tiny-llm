@@ -92,6 +92,20 @@ def summarise(run: Path) -> tuple[RunSummary, dict[str, object]]:
     return summary, dict(data)
 
 
+def curve(run: Path) -> tuple[str, tuple[int, ...], tuple[float, ...]]:
+    """The run's name with the step and validation loss of every evaluation."""
+    path = run / LOG
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["log"]
+        steps = tuple(int(row["step"]) for row in rows)
+        losses = tuple(float(row["validation_loss"]) for row in rows)
+    except FileNotFoundError:
+        raise CompareError(f"no {LOG} in {run}; is it a folder written by train?") from None
+    except (json.JSONDecodeError, KeyError, TypeError) as err:
+        raise CompareError(f"{path} is not a training log: {err!r}") from None
+    return run.name, steps, losses
+
+
 def summaries(runs: Sequence[Path]) -> list[RunSummary]:
     """One summary per run, smallest model first, after checking they share their data."""
     if not runs:
