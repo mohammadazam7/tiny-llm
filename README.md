@@ -192,6 +192,15 @@ the models' and not the sample's; each run is one seed. The logs are in
 Intel Xeon at 2.30GHz (no GPU) and shared the machine with other work, so their timings
 are not a measure of speed.
 
+### Model cards
+
+`tiny-llm card RUN` writes the model card of a run from its log: architecture, the
+corpus with its SHA-256, the training settings, the best and final losses with
+perplexity and bits per character, and limits that are read from the log, not written
+once. For the 6 x 192 run it says the saved model is past its best (validation loss
+0.549 higher at the end than at step 1,250) and that there are 7.1 parameters per
+training token; for the 2 x 64 run it says validation loss was still falling.
+
 ## Honest limits
 
 There is no GPU here. Models are a few million parameters, trained on tens of megabytes

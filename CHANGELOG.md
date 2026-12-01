@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `tiny-llm card RUN`: a model card generated from the run's log, with limits derived
+  from the log (past its best or still improving, parameters per training token).
 - `tiny-llm compare --chart FILE`: the validation curves of the runs as one SVG, drawn
   without a plotting library, with each run's best evaluation marked.
 - `tiny-llm compare`: reads the logs of several runs and prints parameters, the best
