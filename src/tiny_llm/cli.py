@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 
+from tiny_llm.card import render as render_card
 from tiny_llm.chart import Curve, loss_chart
 from tiny_llm.compare import LOG as RUN_LOG
 from tiny_llm.compare import CompareError, curve, format_table, summaries
@@ -114,6 +115,17 @@ def _compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _card(args: argparse.Namespace) -> int:
+    text = render_card(args.run)
+    if args.out is None:
+        print(text, end="")
+    else:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+        print(f"model card written to {args.out}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tiny-llm")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -159,6 +171,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     c.add_argument("runs", type=Path, nargs="+", help="folders written by train")
     c.add_argument("--chart", type=Path, help="also write the validation curves as an SVG")
     c.set_defaults(run_command=_compare)
+
+    k = sub.add_parser("card", help="write the model card of a run from its log")
+    k.add_argument("run", type=Path, help="a folder written by train")
+    k.add_argument("--out", type=Path, help="write the Markdown here instead of printing it")
+    k.set_defaults(run_command=_card)
 
     args = parser.parse_args(argv)
     try:
