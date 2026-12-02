@@ -165,7 +165,7 @@ def test_data_shorter_than_the_context_is_refused_before_training(tmp_path: Path
 
 def test_no_temporary_file_is_left_next_to_the_checkpoint(tmp_path: Path) -> None:
     fit(MODEL, repeating(), repeating(600), replace(FAST, steps=10), tmp_path)
-    assert [p.name for p in tmp_path.iterdir()] == [CHECKPOINT]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["best.pt", CHECKPOINT]
 
 
 @pytest.mark.parametrize(
@@ -182,3 +182,45 @@ def test_no_temporary_file_is_left_next_to_the_checkpoint(tmp_path: Path) -> Non
 def test_impossible_training_settings_are_refused(kwargs: dict[str, float], message: str) -> None:
     with pytest.raises(TrainError, match=message):
         TrainConfig(**kwargs)  # type: ignore[arg-type]
+
+
+def _memorisable() -> tuple[torch.Tensor, torch.Tensor]:
+    """A short random text to memorise and a different one to be judged on, so the
+    validation loss turns upward while training loss keeps falling."""
+    generator = torch.Generator().manual_seed(7)
+    train = torch.randint(0, MODEL.vocab_size, (120,), generator=generator)
+    validation = torch.randint(0, MODEL.vocab_size, (400,), generator=generator)
+    return train, validation
+
+
+def test_the_best_checkpoint_is_the_model_at_its_lowest_validation_loss(tmp_path: Path) -> None:
+    from tiny_llm.train import BEST, load_checkpoint
+
+    train, validation = _memorisable()
+    config = replace(FAST, steps=120, eval_every=10)
+    _, log = fit(MODEL, train, validation, config, tmp_path)
+    best = min(log, key=lambda row: (row.validation_loss, row.step))
+    assert best.step < log[-1].step  # the run really did train past its best
+    assert log[-1].train_loss < best.train_loss
+    state = load_checkpoint(tmp_path / BEST)
+    assert state["step"] == best.step
+    kept = load_model(tmp_path / BEST)
+    assert evaluate(kept, validation, config) == pytest.approx(best.validation_loss, abs=1e-6)
+    last = load_model(tmp_path / CHECKPOINT)
+    assert evaluate(last, validation, config) == pytest.approx(log[-1].validation_loss, abs=1e-6)
+    assert evaluate(last, validation, config) > evaluate(kept, validation, config)
+
+
+def test_a_resumed_run_keeps_the_best_checkpoint_it_already_had(tmp_path: Path) -> None:
+    from tiny_llm.train import BEST, load_checkpoint
+
+    train, validation = _memorisable()
+    config = replace(FAST, steps=120, eval_every=10)
+    _, straight = fit(MODEL, train, validation, config, tmp_path / "a")
+    fit(MODEL, train, validation, config, tmp_path / "b", stop_after=95)
+    _, resumed = fit(MODEL, train, validation, config, tmp_path / "b", resume=True)
+    assert [row.validation_loss for row in resumed] == [row.validation_loss for row in straight]
+    assert (
+        load_checkpoint(tmp_path / "b" / BEST)["step"]
+        == load_checkpoint(tmp_path / "a" / BEST)["step"]
+    )

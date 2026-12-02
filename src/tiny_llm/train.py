@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import os
+import shutil
 import time
 from array import array
 from dataclasses import asdict, dataclass
@@ -24,6 +25,7 @@ from torch import Tensor
 from tiny_llm.model import ModelConfig, TinyLM
 
 CHECKPOINT = "checkpoint.pt"
+BEST = "best.pt"  # a copy of the checkpoint at the lowest validation loss so far
 
 
 class TrainError(ValueError):
@@ -191,7 +193,8 @@ def fit(
 ) -> tuple[TinyLM, list[LogRow]]:
     """Train and return the model and its log.
 
-    A checkpoint is written to ``out`` at every evaluation and at the end. With
+    A checkpoint is written to ``out`` at every evaluation and at the end, and copied to
+    ``best.pt`` whenever the validation loss is the lowest so far. With
     ``resume`` the run continues from the checkpoint in ``out``, which must have been
     made with the same model and training settings. ``stop_after`` ends the call early
     after that many optimizer steps in total, as an interruption would.
@@ -258,9 +261,14 @@ def fit(
             row = LogRow(
                 step, rate, running / counted, evaluate(model, validation_data, config), seconds
             )
+            improved = all(row.validation_loss < earlier.validation_loss for earlier in log)
             log.append(row)
             running, counted = 0.0, 0
             save_checkpoint(path, model, optimizer, generator, step, config, log, (0.0, 0))
+            if improved:
+                # The run goes on to the last step, and may train past its best. Keep the
+                # model as it was at the lowest validation loss so far next to the latest.
+                shutil.copyfile(path, out / BEST)
 
     if step < config.steps and counted:
         # Interrupted between evaluations: keep what is needed to carry on exactly.
