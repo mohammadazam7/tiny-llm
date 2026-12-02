@@ -192,6 +192,15 @@ the models' and not the sample's; each run is one seed. The logs are in
 Intel Xeon at 2.30GHz (no GPU) and shared the machine with other work, so their timings
 are not a measure of speed.
 
+### Keeping the best model
+
+A run goes on to its last step, and the scaling runs above show that this can be well
+past its best. Training now copies the checkpoint to `best.pt` every time the validation
+loss is the lowest so far, next to `checkpoint.pt`, which stays the latest and is what
+`--resume` continues from. `tiny-llm sample --best` samples from it. A test trains a
+small model on text it can memorise, and checks that `best.pt` reproduces the lowest
+validation loss in the log while the last checkpoint is worse.
+
 ### Model cards
 
 `tiny-llm card RUN` writes the model card of a run from its log: architecture, the

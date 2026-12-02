@@ -33,7 +33,12 @@ def test_train_writes_a_run_folder_that_sample_can_use_alone(
     out = capsys.readouterr().out
     assert "parameters, 20 steps" in out
     assert "step     10  train " in out and "step     20  train " in out
-    assert sorted(p.name for p in run.iterdir()) == ["checkpoint.pt", "log.json", "tokenizer.json"]
+    assert sorted(p.name for p in run.iterdir()) == [
+        "best.pt",
+        "checkpoint.pt",
+        "log.json",
+        "tokenizer.json",
+    ]
 
     record = json.loads((run / "log.json").read_text())
     vocab = record["model"]["vocab_size"]

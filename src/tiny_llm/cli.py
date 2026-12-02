@@ -18,7 +18,7 @@ from tiny_llm.data import META, DataError, prepare, read_tokens
 from tiny_llm.model import ConfigError, ModelConfig
 from tiny_llm.sample import generate
 from tiny_llm.tokenizer import Tokenizer
-from tiny_llm.train import CHECKPOINT, TrainConfig, TrainError, fit, load_model
+from tiny_llm.train import BEST, CHECKPOINT, TrainConfig, TrainError, fit, load_model
 
 LOG = RUN_LOG
 
@@ -85,7 +85,10 @@ def _train(args: argparse.Namespace) -> int:
 
 
 def _sample(args: argparse.Namespace) -> int:
-    model = load_model(args.run / CHECKPOINT)
+    checkpoint = args.run / (BEST if args.best else CHECKPOINT)
+    if args.best and not checkpoint.is_file():
+        raise TrainError(f"no {BEST} in {args.run}; the run was trained before it was kept")
+    model = load_model(checkpoint)
     tokenizer = Tokenizer.load(args.run / "tokenizer.json")
     prompt = tokenizer.encode(args.prompt)
     if not prompt:
@@ -165,6 +168,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--top-k", type=int, default=None)
     s.add_argument("--top-p", type=float, default=None)
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument(
+        "--best",
+        action="store_true",
+        help="sample from the model at its lowest validation loss, not the last step",
+    )
     s.set_defaults(run_command=_sample)
 
     c = sub.add_parser("compare", help="put the logs of several runs side by side")
