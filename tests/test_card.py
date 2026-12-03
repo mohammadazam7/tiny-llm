@@ -75,3 +75,18 @@ def test_the_command_prints_or_writes_the_card(
     assert main(["card", str(run), "--out", str(out)]) == 0
     assert out.read_text() == render(run)
     assert main(["card", str(tmp_path / "missing")]) == 1
+
+
+def test_the_card_says_whether_the_best_model_was_kept(tmp_path: Path) -> None:
+    run = run_from("large-6x192", tmp_path)
+    without = render(run)
+    assert "was trained before `best.pt` was kept" in without
+    assert "the model at step 1,250 was not saved" in without
+    (run / "best.pt").write_bytes(b"")
+    kept = render(run)
+    assert "also holds `best.pt`, the model as it was at step 1,250" in kept
+    assert "tiny-llm sample --best" in kept and "was not saved" not in kept
+    # A run that never passed its best says nothing about either.
+    still = run_from("small-2x64", tmp_path)
+    (still / "best.pt").write_bytes(b"")
+    assert "best.pt" not in render(still)
