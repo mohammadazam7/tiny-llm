@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from tiny_llm.compare import LOG, CompareError, summarise
+from tiny_llm.train import BEST
 
 
 def render(run: Path) -> str:
@@ -85,6 +86,16 @@ def render(run: Path) -> str:
             f"{summary.best_step:,} and is {worse:.3f} higher at the end, so the checkpoint "
             "has started to memorise the training text."
         )
+        if (run / BEST).is_file():
+            lines.append(
+                f"- The run folder also holds `{BEST}`, the model as it was at step "
+                f"{summary.best_step:,}. That is the one to use: `tiny-llm sample --best`."
+            )
+        else:
+            lines.append(
+                f"- The run was trained before `{BEST}` was kept, so the model at step "
+                f"{summary.best_step:,} was not saved and only the last step can be sampled."
+            )
     else:
         lines.append(
             "- Validation loss was still falling at the last step, so this is not the best "
