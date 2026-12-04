@@ -192,6 +192,26 @@ the models' and not the sample's; each run is one seed. The logs are in
 Intel Xeon at 2.30GHz (no GPU) and shared the machine with other work, so their timings
 are not a measure of speed.
 
+### Scoring any text
+
+`tiny-llm score RUN FILE...` scores a model on whole texts, every token counted once,
+in windows of the model's context. On 60,000 characters each of training text and
+held-out text, and on this repository's MIT licence as modern English:
+
+| Model | Training text | Held-out text | Modern English |
+|---|---|---|---|
+| 4 x 128 | 1.64 bits/char | 2.04 bits/char | 5.75 bits/char |
+| 6 x 192 | 1.04 bits/char | 2.40 bits/char | 5.97 bits/char |
+
+The large model is far better on text it trained on and worse on text it has not seen,
+which is the overfitting from the scaling runs measured from the other side: it has
+memorised the play, it has not learned more English. Both are lost on modern prose,
+where a byte-pair vocabulary built on Shakespeare splits words into many short pieces
+(636 tokens for 1,070 characters, against about 2.4 characters per token on the play).
+These are the last checkpoints, trained before `best.pt` was kept, and the scores are a
+little worse than the logged validation loss because each window starts without
+context.
+
 ### Keeping the best model
 
 A run goes on to its last step, and the scaling runs above show that this can be well
