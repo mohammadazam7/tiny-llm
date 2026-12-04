@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `tiny-llm score RUN FILE...`: nats per token, perplexity and bits per character on
+  whole texts, every token counted once.
 - The model card says whether the model at the best step was kept as `best.pt`.
 - Training keeps `best.pt`, the checkpoint at the lowest validation loss so far, and
   `tiny-llm sample --best` samples from it.

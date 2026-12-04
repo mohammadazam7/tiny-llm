@@ -17,6 +17,8 @@ from tiny_llm.compare import CompareError, curve, format_table, summaries
 from tiny_llm.data import META, DataError, prepare, read_tokens
 from tiny_llm.model import ConfigError, ModelConfig
 from tiny_llm.sample import generate
+from tiny_llm.score import ScoreError, format_score
+from tiny_llm.score import score as score_text
 from tiny_llm.tokenizer import Tokenizer
 from tiny_llm.train import BEST, CHECKPOINT, TrainConfig, TrainError, fit, load_model
 
@@ -118,6 +120,17 @@ def _compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _score(args: argparse.Namespace) -> int:
+    checkpoint = args.run / (BEST if args.best else CHECKPOINT)
+    if args.best and not checkpoint.is_file():
+        raise TrainError(f"no {BEST} in {args.run}; the run was trained before it was kept")
+    model = load_model(checkpoint)
+    tokenizer = Tokenizer.load(args.run / "tokenizer.json")
+    for path in args.texts:
+        print(format_score(path.name, score_text(model, tokenizer, path.read_text("utf-8"))))
+    return 0
+
+
 def _card(args: argparse.Namespace) -> int:
     text = render_card(args.run)
     if args.out is None:
@@ -180,6 +193,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     c.add_argument("--chart", type=Path, help="also write the validation curves as an SVG")
     c.set_defaults(run_command=_compare)
 
+    sc = sub.add_parser("score", help="how well a model predicts each of some texts")
+    sc.add_argument("run", type=Path, help="a folder written by train")
+    sc.add_argument("texts", type=Path, nargs="+", help="UTF-8 text files to score")
+    sc.add_argument("--best", action="store_true", help="score with best.pt, not the last step")
+    sc.set_defaults(run_command=_score)
+
     k = sub.add_parser("card", help="write the model card of a run from its log")
     k.add_argument("run", type=Path, help="a folder written by train")
     k.add_argument("--out", type=Path, help="write the Markdown here instead of printing it")
@@ -190,6 +209,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         code: int = args.run_command(args)
     except (
         CompareError,
+        ScoreError,
         DataError,
         ConfigError,
         TrainError,
