@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `tiny-llm sample --stats` and `tiny_llm.diversity`: distinct-3 and the share of repeated
+  3-word sequences in a sample, to show when decoding falls into a loop.
 - `tiny-llm score RUN FILE...`: nats per token, perplexity and bits per character on
   whole texts, every token counted once.
 - The model card says whether the model at the best step was kept as `best.pt`.
