@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -15,6 +16,7 @@ from tiny_llm.chart import Curve, loss_chart
 from tiny_llm.compare import LOG as RUN_LOG
 from tiny_llm.compare import CompareError, curve, format_table, summaries
 from tiny_llm.data import META, DataError, prepare, read_tokens
+from tiny_llm.diversity import diversity, format_diversity
 from tiny_llm.model import ConfigError, ModelConfig
 from tiny_llm.sample import generate
 from tiny_llm.score import ScoreError, format_score
@@ -104,7 +106,11 @@ def _sample(args: argparse.Namespace) -> int:
         top_p=args.top_p,
         generator=torch.Generator().manual_seed(args.seed),
     )
-    print(tokenizer.decode(out))
+    text = tokenizer.decode(out)
+    print(text)
+    if args.stats:
+        # On stderr, so the sample on stdout can still be piped on its own.
+        print(format_diversity(diversity(text)), file=sys.stderr)
     return 0
 
 
@@ -185,6 +191,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--best",
         action="store_true",
         help="sample from the model at its lowest validation loss, not the last step",
+    )
+    s.add_argument(
+        "--stats",
+        action="store_true",
+        help="also print how repetitive the sample is (distinct-3 and repeated 3-word "
+        "sequences) on standard error",
     )
     s.set_defaults(run_command=_sample)
 

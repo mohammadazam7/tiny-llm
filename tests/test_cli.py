@@ -98,3 +98,16 @@ def test_missing_data_and_missing_runs_are_reported(
     assert "tiny-llm: " in capsys.readouterr().out
     assert main(["sample", "--run", str(tmp_path / "none")]) == 1
     assert "no checkpoint" in capsys.readouterr().out
+
+
+def test_sample_stats_go_to_stderr_and_leave_stdout_as_the_sample(
+    data: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = tmp_path / "run"
+    train(data, run)
+    capsys.readouterr()
+    command = ["sample", "--run", str(run), "--prompt", "the quick brown", "--tokens", "30"]
+    assert main([*command, "--stats"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.startswith("the quick brown")
+    assert "distinct-3" in captured.err and "repeat an earlier one" in captured.err

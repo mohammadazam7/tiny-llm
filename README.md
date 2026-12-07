@@ -230,6 +230,32 @@ once. For the 6 x 192 run it says the saved model is past its best (validation l
 0.549 higher at the end than at step 1,250) and that there are 7.1 parameters per
 training token; for the 2 x 64 run it says validation loss was still falling.
 
+### How repetitive are the samples?
+
+`tiny-llm sample --stats` also prints, on standard error, distinct-3 (different
+3-word sequences over all of them) and the share of 3-word sequences that repeat an
+earlier one. Mean over 5 seeds of 1,500 tokens each, prompt a newline, last checkpoint
+of each run, on the CPU of this machine:
+
+| Model | Temperature | distinct-3 | Repeated |
+|---|---|---|---|
+| 4 x 128 | 0 (greedy) | 0.06 | 94% |
+| 4 x 128 | 0.5 | 0.97 | 3% |
+| 4 x 128 | 0.8 | 1.00 | 0% |
+| 6 x 192 | 0 (greedy) | 0.90 | 10% |
+| 6 x 192 | 0.5 | 0.98 | 2% |
+| 6 x 192 | 0.8 | 1.00 | 0% |
+| Held-out text (5 chunks of 1,500 characters) | | 0.99 | 1% |
+
+- **Greedy decoding loops in the small model**: 94% of its 3-word sequences are
+  repeats, so it falls into one phrase and stays there. Greedy is deterministic, so the
+  five seeds give the same sample and this row is one sample.
+- **The larger model loops far less when greedy** (10%). That fits the scores above: it
+  has memorised more of the training text, so its most likely continuation is a real
+  passage, not a short cycle.
+- **From 0.5 up, both read like the real text on this measure.** Repetition says
+  nothing about whether the words make sense; it only rules out loops.
+
 ## Honest limits
 
 There is no GPU here. Models are a few million parameters, trained on tens of megabytes
