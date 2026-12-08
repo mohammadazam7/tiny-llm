@@ -112,3 +112,24 @@ def test_sampling_puts_the_model_back_in_its_mode() -> None:
 def test_bad_sampling_settings_are_refused(call, message: str) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(ValueError, match=message):
         call()
+
+
+def test_the_penalty_divides_positive_scores_and_multiplies_negative_ones() -> None:
+    from tiny_llm.sample import penalize
+
+    logits = torch.tensor([2.0, -1.0, 3.0, 0.5])
+    out = penalize(logits, [0, 1, 0], 2.0)
+    assert out.tolist() == [1.0, -2.0, 3.0, 0.5]
+    assert penalize(logits, [0], 1.0).tolist() == logits.tolist()
+    assert logits.tolist() == [2.0, -1.0, 3.0, 0.5]  # input left alone
+    with pytest.raises(ValueError, match="at least 1"):
+        penalize(logits, [0], 0.9)
+
+
+def test_a_strong_penalty_stops_greedy_decoding_from_repeating_a_token() -> None:
+    net = model()
+    out = generate(net, [1], 20, temperature=0, repetition_penalty=1e6, penalty_window=8)
+    # Each new token avoids the 8 before it, so any 9 in a row are all different.
+    assert all(len(set(out[i : i + 9])) == 9 for i in range(len(out) - 8))
+    with pytest.raises(ValueError, match="penalty window"):
+        generate(net, [1], 1, penalty_window=0)
