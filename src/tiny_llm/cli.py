@@ -104,6 +104,7 @@ def _sample(args: argparse.Namespace) -> int:
         temperature=args.temperature,
         top_k=args.top_k,
         top_p=args.top_p,
+        repetition_penalty=args.repetition_penalty,
         generator=torch.Generator().manual_seed(args.seed),
     )
     text = tokenizer.decode(out)
@@ -186,6 +187,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     s.add_argument("--temperature", type=float, default=0.8)
     s.add_argument("--top-k", type=int, default=None)
     s.add_argument("--top-p", type=float, default=None)
+    s.add_argument(
+        "--repetition-penalty",
+        type=float,
+        default=1.0,
+        help="push down tokens seen in the last 64; 1.0 is off, 1.1 to 1.3 is mild",
+    )
     s.add_argument("--seed", type=int, default=0)
     s.add_argument(
         "--best",

@@ -256,6 +256,24 @@ of each run, on the CPU of this machine:
 - **From 0.5 up, both read like the real text on this measure.** Repetition says
   nothing about whether the words make sense; it only rules out loops.
 
+`--repetition-penalty` pushes down every token seen in the last 64 before picking the
+next one (divides a positive score by the penalty, multiplies a negative one). Greedy
+decoding, one 1,500-token sample per row:
+
+| Model | Penalty | distinct-3 | Repeated |
+|---|---|---|---|
+| 4 x 128 | 1.0 (off) | 0.06 | 94% |
+| 4 x 128 | 1.1 | 0.67 | 33% |
+| 4 x 128 | 1.2 | 0.77 | 23% |
+| 6 x 192 | 1.0 (off) | 0.90 | 10% |
+| 6 x 192 | 1.1 | 0.98 | 2% |
+| 6 x 192 | 1.2 | 0.95 | 5% |
+
+A mild penalty breaks the small model's loop but still leaves a fifth to a third of
+its 3-word sequences repeated, more than sampling at temperature 0.5 (3%). For the
+larger model 1.1 is enough and 1.2 is no better. Tokens are byte-pair pieces, so the
+penalty also hits common pieces such as a space before a short word.
+
 ## Honest limits
 
 There is no GPU here. Models are a few million parameters, trained on tens of megabytes

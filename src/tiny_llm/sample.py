@@ -9,6 +9,12 @@ picked from those scores:
 - top-k keeps only the k highest-scoring tokens.
 - top-p (nucleus) keeps the smallest set of tokens whose probabilities sum to at least
   p, so the cut adapts: few tokens when the model is sure, many when it is not.
+
+A repetition penalty works before all three: every token that occurred in the last
+``penalty_window`` tokens has its score pushed down, divided by the penalty when
+positive and multiplied when negative, as in the CTRL paper. It is the usual fix for
+greedy decoding falling into a loop. Tokens here are byte-pair pieces, so common pieces
+such as a space before a short word get penalised too; keep the penalty small.
 """
 
 from __future__ import annotations
@@ -40,6 +46,19 @@ def filter_logits(logits: Tensor, top_k: int | None = None, top_p: float | None 
     return out
 
 
+def penalize(logits: Tensor, recent: Sequence[int], penalty: float) -> Tensor:
+    """Push down the scores of the tokens in ``recent``. 1.0 changes nothing."""
+    if penalty < 1:
+        raise ValueError("the repetition penalty must be at least 1")
+    out = logits.clone()
+    if penalty == 1 or not recent:
+        return out
+    seen = torch.tensor(sorted(set(recent)), dtype=torch.long)
+    scores = out[seen]
+    out[seen] = torch.where(scores > 0, scores / penalty, scores * penalty)
+    return out
+
+
 @torch.no_grad()
 def generate(
     model: TinyLM,
@@ -49,6 +68,8 @@ def generate(
     temperature: float = 1.0,
     top_k: int | None = None,
     top_p: float | None = None,
+    repetition_penalty: float = 1.0,
+    penalty_window: int = 64,
     generator: torch.Generator | None = None,
 ) -> list[int]:
     """The prompt followed by ``max_new_tokens`` sampled tokens."""
@@ -58,6 +79,10 @@ def generate(
         raise ValueError("temperature cannot be negative")
     if max_new_tokens < 0:
         raise ValueError("max_new_tokens cannot be negative")
+    if repetition_penalty < 1:
+        raise ValueError("the repetition penalty must be at least 1")
+    if penalty_window < 1:
+        raise ValueError("the penalty window must be at least 1 token")
     was_training = model.training
     model.eval()
     tokens = list(prompt)
@@ -65,6 +90,8 @@ def generate(
         # The model only sees its context; older tokens fall off the left edge.
         window = torch.tensor([tokens[-model.config.context :]], dtype=torch.long)
         logits = model(window)[0, -1]
+        if repetition_penalty != 1:
+            logits = penalize(logits, tokens[-penalty_window:], repetition_penalty)
         if temperature == 0:
             tokens.append(int(logits.argmax()))
             continue
