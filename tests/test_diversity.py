@@ -21,3 +21,19 @@ def test_short_text_and_bad_n_are_refused() -> None:
 def test_the_summary_line() -> None:
     line = format_diversity(diversity("a b a b", n=2))
     assert line == "4 words, distinct-2 0.67, 33% of 2-word sequences repeat an earlier one"
+
+
+def test_the_module_measures_files(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    from tiny_llm.diversity import main
+
+    loop = tmp_path / "loop.txt"
+    loop.write_text("to be or " * 10)
+    short = tmp_path / "short.txt"
+    short.write_text("two words")
+    assert main([str(loop), str(short)]) == 2
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].endswith(
+        "30 words, distinct-3 0.11, 89% of 3-word sequences repeat an earlier one"
+    )
+    assert out[1].endswith("the text has fewer than 3 words")
+    assert main([str(loop), "-n", "1"]) == 0

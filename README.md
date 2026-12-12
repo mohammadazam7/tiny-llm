@@ -256,6 +256,9 @@ of each run, on the CPU of this machine:
 - **From 0.5 up, both read like the real text on this measure.** Repetition says
   nothing about whether the words make sense; it only rules out loops.
 
+`python -m tiny_llm.diversity FILE...` gives the same two numbers for any text file,
+such as a saved sample or the training text itself.
+
 `--repetition-penalty` pushes down every token seen in the last 64 before picking the
 next one (divides a positive score by the penalty, multiplies a negative one). Greedy
 decoding, one 1,500-token sample per row:

@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `python -m tiny_llm.diversity FILE...`: distinct-3 and repeated share for any text file.
 - `tiny-llm sample --repetition-penalty` and `sample.penalize`: push down tokens seen in
   the last 64 before picking the next.
 - `tiny-llm sample --stats` and `tiny_llm.diversity`: distinct-3 and the share of repeated

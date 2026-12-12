@@ -15,7 +15,10 @@ for comparing samples with each other and with real text, not absolute measures.
 
 from __future__ import annotations
 
+import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -52,3 +55,28 @@ def format_diversity(d: Diversity) -> str:
         f"{d.words} words, distinct-{d.n} {d.distinct:.2f}, "
         f"{d.repeated:.0%} of {d.n}-word sequences repeat an earlier one"
     )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """``python -m tiny_llm.diversity FILE...``: the same numbers for any text file, so a
+    sample can be compared with the text the model was trained on."""
+    parser = argparse.ArgumentParser(
+        prog="python -m tiny_llm.diversity", description="How repetitive a text is."
+    )
+    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("-n", type=int, default=3, help="words per sequence (default 3)")
+    args = parser.parse_args(argv)
+    status = 0
+    for path in args.files:
+        try:
+            result = diversity(path.read_text(encoding="utf-8"), args.n)
+        except (OSError, UnicodeDecodeError, ValueError) as error:
+            print(f"{path}: {error}")
+            status = 2
+            continue
+        print(f"{path}: {format_diversity(result)}")
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
