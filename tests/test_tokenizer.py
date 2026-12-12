@@ -120,3 +120,28 @@ def test_bad_files_and_bad_merges_are_refused(tmp_path: Path) -> None:
         Tokenizer([(97, 98), (97, 98)])
     with pytest.raises(TokenizerError, match="at least 256"):
         Tokenizer.train("abc", vocab_size=100)
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("[", "is not a tokenizer file"),
+        ("[]", "this version can read"),
+        ('{"format": 1, "base_vocab": 256, "merges": 5}', "malformed merges"),
+        ('{"format": 1, "base_vocab": 256, "merges": [[1]]}', "malformed merges"),
+        ('{"format": 1, "base_vocab": 256, "merges": [[300, 1]]}', "invalid merge"),
+    ],
+)
+def test_a_broken_tokenizer_file_is_a_tokenizer_error(
+    tmp_path: Path, content: str, message: str
+) -> None:
+    path = tmp_path / "tokenizer.json"
+    path.write_text(content)
+    with pytest.raises(TokenizerError, match=message):
+        Tokenizer.load(path)
+
+
+def test_a_negative_token_id_is_refused_not_read_from_the_end() -> None:
+    tokenizer = Tokenizer.train("hello world hello there", 270)
+    with pytest.raises(TokenizerError, match="token id -1 is outside"):
+        tokenizer.decode([-1])

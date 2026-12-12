@@ -128,10 +128,14 @@ class Tokenizer:
         return ids
 
     def decode_bytes(self, ids: Iterable[int]) -> bytes:
-        try:
-            return b"".join(self._bytes[i] for i in ids)
-        except IndexError as err:
-            raise TokenizerError("token id outside the vocabulary") from err
+        size = len(self._bytes)
+        parts = []
+        for i in ids:
+            # A negative id would index from the end of the list and decode silently.
+            if not 0 <= i < size:
+                raise TokenizerError(f"token id {i} is outside the vocabulary of {size}")
+            parts.append(self._bytes[i])
+        return b"".join(parts)
 
     def decode(self, ids: Iterable[int]) -> str:
         """Text for ``ids``. A sequence cut in the middle of a multi-byte character
@@ -148,7 +152,20 @@ class Tokenizer:
 
     @classmethod
     def load(cls, path: Path) -> Tokenizer:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        if payload.get("format") != FORMAT_VERSION or payload.get("base_vocab") != BASE_VOCAB:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as err:
+            raise TokenizerError(f"{path} is not a tokenizer file: {err}") from None
+        if (
+            not isinstance(payload, dict)
+            or payload.get("format") != FORMAT_VERSION
+            or payload.get("base_vocab") != BASE_VOCAB
+        ):
             raise TokenizerError(f"{path} is not a tokenizer file this version can read")
-        return cls((a, b) for a, b in payload["merges"])
+        merges = payload.get("merges")
+        if not isinstance(merges, list) or not all(
+            isinstance(m, list) and len(m) == 2 and all(isinstance(i, int) for i in m)
+            for m in merges
+        ):
+            raise TokenizerError(f"{path} has malformed merges")
+        return cls((a, b) for a, b in merges)

@@ -47,3 +47,8 @@ All notable changes to this project are documented here. The format follows
 - PyTorch is now a dependency. Development tools moved from an extra to a dependency
   group, so `requirements-dev.lock` covers the tools and the CPU-only PyTorch build is
   installed separately.
+
+### Fixed
+- `Tokenizer.load` turns a corrupt or malformed file into a `TokenizerError` instead of a
+  raw JSON or type error, and `decode` refuses negative token ids, which used to decode
+  silently as tokens counted from the end of the vocabulary.
